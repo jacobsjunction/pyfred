@@ -105,7 +105,7 @@ def fetch_fred_data(
         return pd.DataFrame(index=pd.DatetimeIndex([], name='date'), dtype=float), metadata_dict
 
     # Outer join on date: each series keeps its own dates, with NaN elsewhere.
-    df = pd.concat(columns, axis=1).sort_index()
+    df = pd.concat(columns, axis=1, sort=True).sort_index()
 
     if start is not None:
         df = df[df.index >= pd.Timestamp(start)]
