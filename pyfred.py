@@ -187,7 +187,7 @@ def _plain_text(cell: Tag) -> str:
 
 
 if __name__ == '__main__':
-    # python pyfred.py [SERIES_ID ...]
+    # python -m pyfred [SERIES_ID ...]
     series_ids = sys.argv[1:] or ['GDP', 'UNRATE', 'CBBTCUSD']
 
     df, metadata_dict = fetch_fred_data(series_ids, start='2000-01-01')

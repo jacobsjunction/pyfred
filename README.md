@@ -27,8 +27,8 @@ date
 Unemployment Rate | Percent
 ```
 
-From the command line, `python pyfred.py GDP UNRATE` prints the last rows and
-a line of metadata for each series.
+From the command line, `python -m pyfred GDP UNRATE` prints the last rows and
+a line of metadata for each series. It works from an install or from a clone.
 
 ## What it returns
 
