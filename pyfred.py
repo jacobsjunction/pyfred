@@ -81,9 +81,12 @@ def fetch_fred_data(series_ids, start=None, end=None):
 
     return result_df, metadata_dict
 
-series_ids = ['GDP', 'DEXUSEU', 'CBBTCUSD']
+if __name__ == '__main__':
+    series_ids = ['GDP', 'DEXUSEU', 'CBBTCUSD']
 
-start_date = '2000-01-01'
-end_date = datetime.now().strftime('%Y-%m-%d')
+    start_date = '2000-01-01'
+    end_date = datetime.now().strftime('%Y-%m-%d')
 
-df, metadata_dict = fetch_fred_data(series_ids, start=start_date, end=end_date)
+    df, metadata_dict = fetch_fred_data(series_ids, start=start_date, end=end_date)
+    print(df.tail())
+
