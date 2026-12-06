@@ -54,7 +54,11 @@ plain-text fields, as the series' data page shows them:
 | `units`               | Billions of Dollars                             |
 | `date_range`          | 1947-01-01 to 2026-07-01                        |
 | `last_updated`        | 2026-11-25 7:57 AM CST                          |
-| `notes`               | BEA Account Code: A191RC ... (line breaks kept) |
+| `notes`               | BEA Account Code: A191RC ... (see below)        |
+
+The fields are plain text. Line breaks in the notes are kept as newlines, and
+a link keeps its address in parentheses after its text, for example
+`... and the Bureau of Economic Analysis (http://www.bea.gov/national/pdf/nipaguid.pdf).`
 
 Series IDs are not case sensitive. The results use the upper-case form. An
 unknown ID raises `ValueError`.

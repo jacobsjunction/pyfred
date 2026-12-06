@@ -26,6 +26,8 @@ def test_quarterly_series_values_and_metadata(session):
     # Notes are plain text, with the page's <br><br> kept as a blank line.
     assert gdp['notes'].startswith('BEA Account Code: A191RC\n\nGross domestic product (GDP)')
     assert '<' not in gdp['notes']
+    # A link keeps its address after its text.
+    assert gdp['notes'].endswith('the Bureau of Economic Analysis (http://www.bea.gov/national/pdf/nipaguid.pdf).')
 
     # Every request sets a timeout and says who is asking.
     assert len(session.calls) == 2
@@ -50,7 +52,10 @@ def test_long_daily_series_keeps_every_observation(session):
     first, last = metadata['DCOILWTICO']['date_range'].split(' to ')
     assert (oil.index[0], oil.index[-1]) == (pd.Timestamp(first), pd.Timestamp(last))
     assert metadata['DCOILWTICO']['frequency'] == 'Daily'
-    assert metadata['DCOILWTICO']['notes'] == 'Definitions, Sources and Explanatory Notes'
+    assert metadata['DCOILWTICO']['notes'] == (
+        'Definitions, Sources and Explanatory Notes'
+        ' (http://www.eia.doe.gov/dnav/pet/TblDefs/pet_pri_spt_tbldef2.asp)'
+    )
 
     # Joined with a quarterly series and cut to a date range, both ends kept.
     df, _ = fetch_fred_data(['DCOILWTICO', 'GDP'], start='2020-01-01', end='2020-12-31', session=session)

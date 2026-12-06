@@ -19,7 +19,7 @@ import re
 import sys
 from collections.abc import Iterable
 from datetime import date
-from urllib.parse import quote
+from urllib.parse import quote, urljoin
 
 import pandas as pd
 import requests
@@ -29,6 +29,7 @@ from bs4.element import Tag
 __version__ = '0.2.0'
 __all__ = ['METADATA_FIELDS', 'fetch_fred_data', 'parse_metadata', 'parse_observations']
 
+SITE_URL = 'https://fred.stlouisfed.org/'
 CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv'
 DATA_PAGE_URL = 'https://fred.stlouisfed.org/data/{}'
 USER_AGENT = f'pyfred/{__version__} (+https://github.com/jacobsjunction/pyfred)'
@@ -138,7 +139,8 @@ def parse_metadata(html: str) -> dict[str, str]:
 
     Returns a dict keyed by the table's row labels in snake case, for example
     'Seasonal Adjustment' becomes 'seasonal_adjustment'. Values are plain
-    text: tags are dropped and line breaks become newlines.
+    text: tags are dropped, line breaks become newlines, and a link keeps its
+    address in parentheses after its text.
     """
     soup = BeautifulSoup(html, 'html.parser', parse_only=SoupStrainer('table'))
 
@@ -175,6 +177,13 @@ def _field_name(label: str) -> str:
 
 
 def _plain_text(cell: Tag) -> str:
+    # Keep each link's address after its text, as 'text (https://...)', so
+    # the notes still say where a source document is.
+    for link in cell.find_all('a', href=True):
+        url = urljoin(SITE_URL, link['href'].strip())
+        if url.startswith(('http://', 'https://')) and url != link.get_text(strip=True):
+            link.append(f' ({url})')
+
     # Drop the tags but keep line breaks and paragraph breaks as newlines.
     for br in cell.find_all('br'):
         br.replace_with('\n')
