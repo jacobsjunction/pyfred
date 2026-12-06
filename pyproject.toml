@@ -8,6 +8,7 @@ build-backend = "setuptools.build_meta"
 name = "pyfred"
 version = "0.2.0"
 description = "Fetch FRED series as a pandas DataFrame, with each series' metadata, without an API key"
+readme = "README.md"
 authors = [{ name = "Jacob Williams" }]
 license = "MIT"
 license-files = ["LICENSE"]
