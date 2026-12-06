@@ -4,6 +4,18 @@ import pandas as pd
 from datetime import datetime
 from bs4 import BeautifulSoup
 
+USER_AGENT = 'pyfred (+https://github.com/jacobsjunction/pyfred)'
+TIMEOUT = 30  # seconds
+
+
+def _get(url, series_id):
+    response = requests.get(url, headers={'User-Agent': USER_AGENT}, timeout=TIMEOUT)
+    if response.status_code == 404:
+        raise ValueError(f'FRED has no series with the ID {series_id!r}')
+    response.raise_for_status()
+    return response.text
+
+
 def fetch_fred_data(series_ids, start=None, end=None):
 
     if isinstance(series_ids, str):
@@ -14,7 +26,7 @@ def fetch_fred_data(series_ids, start=None, end=None):
 
     for series_id in series_ids:
 
-        html_content = requests.get(f'https://fred.stlouisfed.org/data/{series_id}').text
+        html_content = _get(f'https://fred.stlouisfed.org/data/{series_id}', series_id)
         soup = BeautifulSoup(html_content, 'html.parser')
 
         # Extract metadata
