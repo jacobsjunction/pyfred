@@ -1,20 +1,80 @@
+"""Fetch FRED series values and metadata without an API key.
+
+Values come from FRED's keyless CSV download,
+https://fred.stlouisfed.org/graph/fredgraph.csv?id=<ID>. Metadata comes from
+the table at the top of each series' data page,
+https://fred.stlouisfed.org/data/<ID>.
+
+Example:
+
+    from pyfred import fetch_fred_data
+
+    df, metadata = fetch_fred_data(['GDP', 'UNRATE'], start='2020-01-01')
+"""
+
+from __future__ import annotations
+
 import io
 import re
-from datetime import datetime
+import sys
+from collections.abc import Iterable
+from datetime import date
 from urllib.parse import quote
 
 import pandas as pd
 import requests
 from bs4 import BeautifulSoup, SoupStrainer
+from bs4.element import Tag
+
+__version__ = '0.2.0'
+__all__ = ['METADATA_FIELDS', 'fetch_fred_data', 'parse_metadata', 'parse_observations']
 
 CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv'
 DATA_PAGE_URL = 'https://fred.stlouisfed.org/data/{}'
-USER_AGENT = 'pyfred (+https://github.com/jacobsjunction/pyfred)'
+USER_AGENT = f'pyfred/{__version__} (+https://github.com/jacobsjunction/pyfred)'
 TIMEOUT = 30  # seconds
 
+# The fields the data page lists for a series, as keys of its metadata dict.
+METADATA_FIELDS = (
+    'title',
+    'series_id',
+    'source',
+    'release',
+    'seasonal_adjustment',
+    'frequency',
+    'units',
+    'date_range',
+    'last_updated',
+    'notes',
+)
 
-def fetch_fred_data(series_ids, start=None, end=None, session=None):
 
+def fetch_fred_data(
+    series_ids: str | Iterable[str],
+    start: str | date | None = None,
+    end: str | date | None = None,
+    session: requests.Session | None = None,
+) -> tuple[pd.DataFrame, dict[str, dict[str, str]]]:
+    """Fetch the values and metadata of one or more FRED series.
+
+    Args:
+        series_ids: A series ID such as 'GDP', or a list of them. IDs are not
+            case sensitive; the results use the upper-case form.
+        start: Keep observations on or after this date.
+        end: Keep observations on or before this date.
+        session: A requests.Session to reuse. One is made if not given.
+
+    Returns:
+        A tuple (df, metadata). df holds floats indexed by date, one column
+        per series. Dates are the union of all the series' dates, so a series
+        is NaN on dates it has no value for. metadata maps each series ID to
+        a dict of plain-text fields (see METADATA_FIELDS).
+
+    Raises:
+        ValueError: A series ID is unknown to FRED, or a page no longer has
+            the layout this module expects.
+        requests.RequestException: Any other network or HTTP error.
+    """
     if isinstance(series_ids, str):
         series_ids = [series_ids]
 
@@ -55,12 +115,15 @@ def fetch_fred_data(series_ids, start=None, end=None, session=None):
     return df, metadata_dict
 
 
-def parse_observations(csv_text, series_id):
+def parse_observations(csv_text: str, series_id: str) -> pd.Series:
+    """Parse the text of fredgraph.csv into a float Series indexed by date.
 
+    Blank values, and the '.' that older files use for a missing value,
+    become NaN.
+    """
     if csv_text.lstrip().startswith('<'):
         raise ValueError(f'FRED sent a web page instead of CSV data for {series_id!r}')
 
-    # Missing values are blank in the CSV; older files used '.'.
     df = pd.read_csv(io.StringIO(csv_text), index_col=0, na_values='.')
     if df.shape[1] != 1:
         raise ValueError(f'Expected one column of values for {series_id!r}, got {df.shape[1]}')
@@ -70,8 +133,13 @@ def parse_observations(csv_text, series_id):
     return values
 
 
-def parse_metadata(html):
+def parse_metadata(html: str) -> dict[str, str]:
+    """Read the metadata table from the HTML of a FRED data page.
 
+    Returns a dict keyed by the table's row labels in snake case, for example
+    'Seasonal Adjustment' becomes 'seasonal_adjustment'. Values are plain
+    text: tags are dropped and line breaks become newlines.
+    """
     soup = BeautifulSoup(html, 'html.parser', parse_only=SoupStrainer('table'))
 
     # Find the metadata table by what it holds, not by where it sits on the page.
@@ -89,7 +157,7 @@ def parse_metadata(html):
     raise ValueError('No metadata table on the FRED data page; the page layout may have changed')
 
 
-def _get(session, url, series_id, params=None):
+def _get(session: requests.Session, url: str, series_id: str, params: dict | None = None) -> str:
     response = session.get(url, params=params, headers={'User-Agent': USER_AGENT}, timeout=TIMEOUT)
     if response.status_code == 404:
         raise ValueError(f'FRED has no series with the ID {series_id!r}')
@@ -97,16 +165,16 @@ def _get(session, url, series_id, params=None):
     return response.text
 
 
-def _is_series_id_label(tag):
+def _is_series_id_label(tag: Tag) -> bool:
     return tag.name == 'th' and tag.get_text(strip=True) == 'Series ID'
 
 
-def _field_name(label):
+def _field_name(label: str) -> str:
     # 'Seasonal Adjustment' -> 'seasonal_adjustment'
     return re.sub(r'[^a-z0-9]+', '_', label.strip().lower()).strip('_')
 
 
-def _plain_text(cell):
+def _plain_text(cell: Tag) -> str:
     # Drop the tags but keep line breaks and paragraph breaks as newlines.
     for br in cell.find_all('br'):
         br.replace_with('\n')
@@ -119,10 +187,10 @@ def _plain_text(cell):
 
 
 if __name__ == '__main__':
-    series_ids = ['GDP', 'DEXUSEU', 'CBBTCUSD']
+    # python pyfred.py [SERIES_ID ...]
+    series_ids = sys.argv[1:] or ['GDP', 'UNRATE', 'CBBTCUSD']
 
-    start_date = '2000-01-01'
-    end_date = datetime.now().strftime('%Y-%m-%d')
-
-    df, metadata_dict = fetch_fred_data(series_ids, start=start_date, end=end_date)
-    print(df.tail())
+    df, metadata_dict = fetch_fred_data(series_ids, start='2000-01-01')
+    print(df.tail(), end='\n\n')
+    for series_id, fields in metadata_dict.items():
+        print(f"{series_id}: {fields['title']} ({fields['units']}, {fields['frequency']})")
